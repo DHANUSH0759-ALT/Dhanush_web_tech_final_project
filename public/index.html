@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Browse · Campus Lost and Found</title><link rel="stylesheet" href="/css/style.css"></head><body><header class="top"><a class="brand" href="/">Campus Lost &amp; Found</a><nav id="nav" aria-label="Main"></nav></header><main>
+<section class="hero"><h1>Lost something on campus? Start here.</h1>
+<p>Search what others have found, or report what you lost. Every listing is checked before it is handed back.</p></section>
+<form id="filters" class="filters" role="search">
+  <input name="q" type="search" placeholder="Search items, e.g. charger" aria-label="Search">
+  <select name="type" aria-label="Type"><option value="">Lost and found</option><option value="lost">Lost</option><option value="found">Found</option></select>
+  <select name="category" id="cat" aria-label="Category"><option value="">All categories</option></select>
+  <input name="location" placeholder="Location" aria-label="Location">
+  <select name="sort" aria-label="Sort by date"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select>
+  <select name="status" aria-label="Status"><option value="open">Open only</option><option value="">All statuses</option></select>
+</form>
+<p class="meta" id="count" aria-live="polite"></p>
+<div class="grid" id="grid"></div></main>
+<script type="module">
+import { api, renderNav, itemCard, CATS } from '/js/app.js';
+await renderNav();
+const f = document.getElementById('filters'), grid = document.getElementById('grid');
+document.getElementById('cat').insertAdjacentHTML('beforeend', CATS.map(c => `<option>${c}</option>`).join(''));
+async function load() {
+  const p = new URLSearchParams(new FormData(f));
+  [...p].forEach(([k, v]) => { if (!v) p.delete(k); });
+  try {
+    const { items, total } = await api('/items?' + p);
+    grid.innerHTML = items.length ? items.map(itemCard).join('') : '<p class="empty">No items match these filters. Try fewer filters, or report the item yourself.</p>';
+    document.getElementById('count').textContent = total + ' listing' + (total === 1 ? '' : 's');
+  } catch (e) { grid.innerHTML = `<p class="err">${e.message}</p>`; }
+}
+f.addEventListener('submit', e => { e.preventDefault(); load(); });
+f.addEventListener('change', load);
+let t; f.q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 300); });
+load();
+</script>
+</body></html>

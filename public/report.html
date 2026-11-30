@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Report an item · Campus Lost and Found</title><link rel="stylesheet" href="/css/style.css"></head><body><header class="top"><a class="brand" href="/">Campus Lost &amp; Found</a><nav id="nav" aria-label="Main"></nav></header><main><div class="panel narrow">
+<h1>Report an item</h1>
+<form id="f" novalidate>
+  <label>This item was<select name="type" required><option value="lost">Lost by me</option><option value="found">Found by me</option></select></label>
+  <label>Item name<input name="title" required minlength="3" maxlength="100"></label>
+  <label>Category<select name="category" required></select></label>
+  <label>Description<textarea name="description" required minlength="10" maxlength="1000" placeholder="Colour, brand, marks, what is inside"></textarea></label>
+  <label>Location<input name="location" required maxlength="100" placeholder="e.g. Library, 2nd floor"></label>
+  <label>Date<input name="date" type="date" required></label>
+  <label>Photo (optional, max 2 MB)<input name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+  <p class="err" id="err" role="alert"></p>
+  <button class="btn">Publish listing</button>
+</form></div></main>
+<script type="module">
+import { api, renderNav, CATS } from '/js/app.js';
+if (!(await renderNav())) location.href = '/login.html';
+const f = document.getElementById('f'), err = document.getElementById('err');
+f.category.innerHTML = CATS.map(c => `<option>${c}</option>`).join('');
+f.date.max = f.date.value = new Date().toISOString().slice(0, 10);
+f.addEventListener('submit', async e => {
+  e.preventDefault(); err.textContent = '';
+  if (!f.checkValidity()) { err.textContent = 'Check the form: name 3+ characters, description 10+ characters.'; f.reportValidity(); return; }
+  if (f.image.files[0]?.size > 2 * 1024 * 1024) { err.textContent = 'Photo must be under 2 MB.'; return; }
+  try { const { item } = await api('/items', { method: 'POST', body: new FormData(f) }); location.href = '/item.html?id=' + item._id; }
+  catch (x) { err.textContent = x.message; }
+});
+</script>
+</body></html>

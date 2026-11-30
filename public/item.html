@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Item · Campus Lost and Found</title><link rel="stylesheet" href="/css/style.css"></head><body><header class="top"><a class="brand" href="/">Campus Lost &amp; Found</a><nav id="nav" aria-label="Main"></nav></header><main><div id="detail"></div></main>
+<script type="module">
+import { api, renderNav, esc, fmt, toast } from '/js/app.js';
+const user = await renderNav();
+const id = new URLSearchParams(location.search).get('id');
+const box = document.getElementById('detail');
+try {
+  const { item } = await api('/items/' + id);
+  const isOwner = user && user.id === item.owner._id, canManage = isOwner || user?.role === 'admin';
+  box.innerHTML = `<div class="detail">
+    <div>${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.title)}">` : '<div class="panel empty">No photo provided</div>'}</div>
+    <div><span class="badge ${item.type}">${item.type}</span><span class="badge ${item.status}">${item.status}</span>
+      <h1>${esc(item.title)}</h1><p>${esc(item.description)}</p>
+      <p class="meta">${esc(item.category)} · ${esc(item.location)} · ${fmt(item.date)}<br>Posted by ${esc(item.owner.name)}</p>
+      ${canManage ? '<button class="btn danger sm" id="del">Delete listing</button>' : ''}
+      <div id="claim"></div></div></div>`;
+  document.getElementById('del')?.addEventListener('click', async () => {
+    if (!confirm('Delete this listing?')) return;
+    try { await api('/items/' + id, { method: 'DELETE' }); location.href = '/dashboard.html'; } catch (e) { toast(e.message, true); }
+  });
+  const c = document.getElementById('claim');
+  if (item.status !== 'open') c.innerHTML = '<p class="meta">This item is no longer open for claims.</p>';
+  else if (!user) c.innerHTML = '<p><a href="/login.html">Log in</a> to claim this item.</p>';
+  else if (!isOwner) {
+    c.innerHTML = `<form class="panel" id="cf"><h2>Claim this item</h2>
+      <label>Proof of ownership<textarea name="message" required minlength="10" maxlength="500" placeholder="Describe marks, contents or details only the owner knows"></textarea></label>
+      <p class="err" id="err" role="alert"></p><button class="btn">Submit claim</button></form>`;
+    document.getElementById('cf').addEventListener('submit', async e => {
+      e.preventDefault();
+      try { await api('/claims', { method: 'POST', body: { itemId: id, message: e.target.message.value } }); e.target.innerHTML = '<p>Claim submitted. Track it in your dashboard.</p>'; }
+      catch (x) { document.getElementById('err').textContent = x.message; }
+    });
+  }
+} catch (e) { box.innerHTML = `<p class="empty">${esc(e.message)}</p>`; }
+</script>
+</body></html>

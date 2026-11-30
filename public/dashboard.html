@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My dashboard · Campus Lost and Found</title><link rel="stylesheet" href="/css/style.css"></head><body><header class="top"><a class="brand" href="/">Campus Lost &amp; Found</a><nav id="nav" aria-label="Main"></nav></header><main><h1 id="hi">My dashboard</h1>
+<section class="panel"><h2>My listings</h2><div id="mine"></div></section>
+<section class="panel"><h2>Claims on my listings</h2><div id="recv"></div></section>
+<section class="panel"><h2>My claims</h2><div id="sent"></div></section></main>
+<script type="module">
+import { api, renderNav, esc, fmt, wireActions } from '/js/app.js';
+const user = await renderNav();
+if (!user) location.href = '/login.html';
+document.getElementById('hi').textContent = 'Hello, ' + user.name;
+const list = (rows, empty) => rows.length ? rows.join('') : `<p class="empty">${empty}</p>`;
+async function load() {
+  const [m, r, s] = await Promise.all([api('/items/mine'), api('/claims/received'), api('/claims/mine')]);
+  document.getElementById('mine').innerHTML = list(m.items.map(i => `<div class="row"><div><a href="/item.html?id=${i._id}">${esc(i.title)}</a>
+    <span class="badge ${i.type}">${i.type}</span><span class="badge ${i.status}">${i.status}</span><div class="meta">${esc(i.location)} · ${fmt(i.date)}</div></div>
+    <div class="actions">${i.status !== 'returned' ? `<button class="btn ghost sm" data-act="returned" data-id="${i._id}">Mark returned</button>` : ''}
+    <button class="btn danger sm" data-act="del" data-id="${i._id}">Delete</button></div></div>`), 'You have not reported anything yet. <a href="/report.html">Report an item</a>.');
+  document.getElementById('recv').innerHTML = list(r.claims.map(c => `<div class="row"><div><b>${esc(c.claimant?.name)}</b> on ${esc(c.item?.title)}
+    <span class="badge ${c.status}">${c.status}</span><div class="meta">${esc(c.message)}</div></div>
+    ${c.status === 'pending' ? `<div class="actions"><button class="btn sm" data-act="approved" data-id="${c._id}">Approve</button>
+    <button class="btn danger sm" data-act="rejected" data-id="${c._id}">Reject</button></div>` : ''}</div>`), 'No claims on your listings yet.');
+  document.getElementById('sent').innerHTML = list(s.claims.map(c => `<div class="row"><div><a href="/item.html?id=${c.item?._id}">${esc(c.item?.title)}</a>
+    <span class="badge ${c.status}">${c.status}</span><div class="meta">Sent ${fmt(c.createdAt)}</div></div></div>`), 'You have not claimed any item.');
+}
+wireActions(load); load();
+</script>
+</body></html>

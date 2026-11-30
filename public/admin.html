@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin · Campus Lost and Found</title><link rel="stylesheet" href="/css/style.css"></head><body><header class="top"><a class="brand" href="/">Campus Lost &amp; Found</a><nav id="nav" aria-label="Main"></nav></header><main><h1>Admin dashboard</h1>
+<div class="stats" id="stats"></div>
+<section class="panel"><h2>Listings by category</h2><div id="chart"></div></section>
+<section class="panel"><h2>All listings</h2><div class="scroll" id="items"></div></section>
+<section class="panel"><h2>All claims</h2><div id="claims"></div></section></main>
+<script type="module">
+import { api, renderNav, esc, fmt, wireActions, toast } from '/js/app.js';
+const user = await renderNav();
+if (user?.role !== 'admin') location.href = '/';
+async function load() {
+  try {
+    const [s, it, cl] = await Promise.all([api('/admin/stats'), api('/items?limit=100'), api('/admin/claims')]);
+    const t = s.totals;
+    document.getElementById('stats').innerHTML = [['Users', t.users], ['Listings', t.items], ['Open items', t.open], ['Claims', t.claims], ['Pending claims', t.pending]]
+      .map(([l, n]) => `<div class="stat"><b>${n}</b>${l}</div>`).join('');
+    const max = Math.max(1, ...s.byCategory.map(c => c.count));
+    document.getElementById('chart').innerHTML = s.byCategory.map(c =>
+      `<div class="bar"><span>${esc(c._id)}</span><i style="width:${c.count / max * 100}%"></i><b>${c.count}</b></div>`).join('');
+    document.getElementById('items').innerHTML = it.items.map(i => `<div class="row">
+      <div><a href="/item.html?id=${i._id}">${esc(i.title)}</a> <span class="badge ${i.type}">${i.type}</span><div class="meta">${esc(i.location)} · ${fmt(i.date)}</div></div>
+      <div class="actions"><select data-set-status="${i._id}" aria-label="Status">${['open', 'claimed', 'returned'].map(v => `<option ${v === i.status ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <button class="btn danger sm" data-act="del" data-id="${i._id}">Delete</button></div></div>`).join('');
+    document.getElementById('claims').innerHTML = cl.claims.length ? cl.claims.map(c => `<div class="row"><div><b>${esc(c.claimant?.name)}</b> on ${esc(c.item?.title)}
+      <span class="badge ${c.status}">${c.status}</span><div class="meta">${esc(c.message)}</div></div>
+      ${c.status === 'pending' ? `<div class="actions"><button class="btn sm" data-act="approved" data-id="${c._id}">Approve</button><button class="btn danger sm" data-act="rejected" data-id="${c._id}">Reject</button></div>` : ''}</div>`).join('') : '<p class="empty">No claims yet.</p>';
+  } catch (e) { toast(e.message, true); }
+}
+wireActions(load); load();
+</script>
+</body></html>
